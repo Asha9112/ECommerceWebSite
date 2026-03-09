@@ -1,4 +1,12 @@
 import { useState, useEffect } from "react";
+import { db } from "../firebase";
+import {
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc,
+} from "firebase/firestore";
 
 function Admin() {
   const [product, setProduct] = useState({
@@ -9,42 +17,50 @@ function Admin() {
 
   const [products, setProducts] = useState([]);
 
-  const fetchProducts = () => {
-    fetch("http://localhost:5000/api/products")
-      .then((res) => res.json())
-      .then((data) => setProducts(data));
+  // 🔥 FETCH PRODUCTS FROM FIRESTORE
+  const fetchProducts = async () => {
+    const snapshot = await getDocs(collection(db, "products"));
+
+    const productList = snapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    }));
+
+    setProducts(productList);
   };
 
   useEffect(() => {
     fetchProducts();
   }, []);
 
+  // HANDLE INPUT CHANGE
   const handleChange = (e) => {
     setProduct({ ...product, [e.target.name]: e.target.value });
   };
 
+  // 🔥 ADD PRODUCT TO FIRESTORE
   const addProduct = async (e) => {
     e.preventDefault();
 
-    await fetch("http://localhost:5000/api/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: product.name,
-        price: Number(product.price),
-        image: product.image,
-      }),
+    if (!product.name || !product.price || !product.image) {
+      alert("Please fill all fields");
+      return;
+    }
+
+    await addDoc(collection(db, "products"), {
+      name: product.name,
+      price: Number(product.price),
+      image: product.image,
+      createdAt: new Date(),
     });
 
     setProduct({ name: "", price: "", image: "" });
     fetchProducts();
   };
 
+  // 🔥 DELETE PRODUCT FROM FIRESTORE
   const deleteProduct = async (id) => {
-    await fetch(`http://localhost:5000/api/products/${id}`, {
-      method: "DELETE",
-    });
-
+    await deleteDoc(doc(db, "products", id));
     fetchProducts();
   };
 

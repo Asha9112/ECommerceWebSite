@@ -1,179 +1,121 @@
-import { useEffect, useState, useContext } from "react";
+import React, { useEffect, useState, useContext } from "react";
+import { Link } from "react-router-dom";
+import { db } from "../firebase";
+import { collection, getDocs } from "firebase/firestore";
 import { CartContext } from "../context/CartContext";
+import "./Home.css";
 
-function Home() {
-  const { cart, addToCart, increaseQty, decreaseQty } =
-    useContext(CartContext);
-
+const Home = () => {
   const [products, setProducts] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const { cart, addToCart } = useContext(CartContext);
 
-  useEffect(() => {
-    fetch("http://localhost:5000/api/products")
-      .then(res => res.json())
-      .then(data => setProducts(data));
-  }, []);
+  const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
 
-  const getCartItem = (id) => {
-    return cart.find(item => item.id === id);
+  const fetchProducts = async () => {
+    const snapshot = await getDocs(collection(db, "products"));
+    const list = snapshot.docs.map((doc) => ({
+      id: doc.id,
+      ...doc.data(),
+    }));
+    setProducts(list);
   };
 
+  useEffect(() => {
+    fetchProducts();
+  }, []);
+
   return (
-    <div style={styles.container}>
-      {products.map((p) => {
-        const cartItem = getCartItem(p.id);
+    <div className="home">
 
-        const discount = Number(p.discount) || 0;
+      {/* TOP BLACK HEADER */}
+      <div className="top-bar">
+        <Link to="/">Home</Link>
+        <a href="#categories">Categories</a>
+        <a href="#products">Trending</a>
+        <Link to="/cart">Cart</Link>
+      </div>
 
-        const originalPrice =
-          discount > 0
-            ? Math.round(p.price / (1 - discount / 100))
-            : null;
+      {/* NAVBAR */}
+      <nav className="navbar">
+        <div className="logo">ShopNow</div>
 
-        return (
-          <div key={p.id} style={styles.card}>
-            <img src={p.image} alt={p.name} style={styles.image} />
+       <ul className="nav-links">
+  <li onClick={() => setSelectedCategory("")}>All</li>
+  <li onClick={() => setSelectedCategory("Women")}>Women</li>
+  <li onClick={() => setSelectedCategory("Men")}>Men</li>
+  <li onClick={() => setSelectedCategory("Kids")}>Kids</li>
+  <li onClick={() => setSelectedCategory("Ethnic")}>Ethnic</li>
+</ul>
 
-            <h3>{p.name}</h3>
+        <div className="nav-icons">
+          <Link to="/login">👤</Link>
 
-            {/* PRICE SECTION */}
-            <div style={styles.priceRow}>
-              <span style={styles.offerPrice}>
-                ₹{p.price}
-              </span>
+          <Link to="/cart" className="cart-icon">
+            🛒
+            {totalItems > 0 && (
+              <span className="cart-badge">{totalItems}</span>
+            )}
+          </Link>
+        </div>
+      </nav>
 
-              {discount > 0 && (
-                <>
-                  <span style={styles.originalPrice}>
-                    ₹{originalPrice}
-                  </span>
+      {/* HERO SECTION */}
+      <section className="hero">
+        <div className="hero-content">
+          <h1>Discover Your Signature Look</h1>
+          <p>Elegant. Traditional. Timeless.</p>
 
-                  <span style={styles.discountBadge}>
-                    {discount}% OFF
-                  </span>
-                </>
-              )}
-            </div>
+          <button
+            onClick={() =>
+              document
+                .getElementById("products")
+                .scrollIntoView({ behavior: "smooth" })
+            }
+          >
+            Shop Now
+          </button>
+        </div>
+      </section>
 
-            {/* CART BUTTON / QTY CONTROL */}
-            {!cartItem ? (
-              <button
-                style={styles.button}
-                onClick={() => addToCart(p)}
-              >
-                Add To Cart
-              </button>
-            ) : (
-              <div style={styles.qtyBox}>
-                <button
-                  style={styles.qtyBtn}
-                  onClick={() => decreaseQty(p.id)}
-                >
-                  -
-                </button>
+      {/* PRODUCTS SECTION */}
+      <section className="products" id="products">
+        <h2>Our Products</h2>
 
-                <span style={styles.qtyText}>
-                  {cartItem.qty}
-                </span>
+        <div className="product-grid">
+          {products.length === 0 ? (
+            <p>Loading products...</p>
+          ) : (
+            products
+  .filter(
+    (product) =>
+      selectedCategory === "" ||
+      product.category === selectedCategory
+  )
+  .map((product) => (
+              <div key={product.id} className="product-card">
+                <Link to={`/product/${product.id}`}>
+  <img src={product.image} alt={product.name} />
+  <h4>{product.name}</h4>
+</Link>
+                <p>₹{product.price}</p>
 
-                <button
-                  style={styles.qtyBtn}
-                  onClick={() => increaseQty(p.id)}
-                >
-                  +
+                <button onClick={() => addToCart(product)}>
+                  Add to Cart
                 </button>
               </div>
-            )}
-          </div>
-        );
-      })}
+            ))
+          )}
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer className="footer">
+        <p>© 2026 ShopNow | Designed with 💕</p>
+      </footer>
+
     </div>
   );
-}
-
-const styles = {
-  container: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
-    gap: "25px",
-    padding: "30px",
-    background: "#f4f6f9",
-  },
-
-  card: {
-    background: "white",
-    padding: "20px",
-    borderRadius: "12px",
-    boxShadow: "0 6px 15px rgba(0,0,0,0.1)",
-    textAlign: "center",
-  },
-
-  image: {
-    width: "100%",
-    height: "220px",
-    objectFit: "cover",
-    borderRadius: "10px",
-  },
-
-  priceRow: {
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: "10px",
-    marginTop: "5px",
-  },
-
-  offerPrice: {
-    fontWeight: "bold",
-    fontSize: "18px",
-    color: "#1b5e20",
-  },
-
-  originalPrice: {
-    textDecoration: "line-through",
-    color: "gray",
-    fontSize: "14px",
-  },
-
-  discountBadge: {
-    background: "red",
-    color: "white",
-    padding: "3px 6px",
-    borderRadius: "5px",
-    fontSize: "12px",
-  },
-
-  button: {
-    marginTop: "12px",
-    padding: "8px 16px",
-    background: "black",
-    color: "white",
-    border: "none",
-    borderRadius: "6px",
-    cursor: "pointer",
-  },
-
-  qtyBox: {
-    marginTop: "12px",
-    display: "flex",
-    justifyContent: "center",
-    alignItems: "center",
-    gap: "10px",
-  },
-
-  qtyBtn: {
-    width: "30px",
-    height: "30px",
-    background: "black",
-    color: "white",
-    border: "none",
-    borderRadius: "4px",
-    cursor: "pointer",
-  },
-
-  qtyText: {
-    fontSize: "16px",
-    fontWeight: "bold",
-  },
 };
 
 export default Home;
